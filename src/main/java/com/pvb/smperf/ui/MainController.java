@@ -5,6 +5,7 @@ import com.pvb.smperf.engine.EngineEvent;
 import com.pvb.smperf.engine.EngineLocator;
 import com.pvb.smperf.model.ConfigResult;
 import com.pvb.smperf.model.MachineInfo;
+import com.pvb.smperf.model.Placement;
 import com.pvb.smperf.model.RunConfig;
 import com.pvb.smperf.session.SavedConfig;
 import com.pvb.smperf.session.SessionService;
@@ -43,6 +44,13 @@ public class MainController {
     @FXML private Spinner<Integer> repeats;
     @FXML private Spinner<Integer> warmup;
     @FXML private TextField timeout;
+    @FXML private ComboBox<String> placement;
+    private String placementNote;          // warning for the run in progress, or null
+
+    private static final String DEFAULT_CORES = "Default";
+    private static final String P_CORES = "Performance only";
+    private static final String E_CORES = "Efficiency only";
+    private static final String SIBLINGS = "Same core first";
     @FXML private Button runButton;
     @FXML private Button cancelButton;
     @FXML private Label selectedInfo;
@@ -86,6 +94,9 @@ public class MainController {
         threadField.setDisable(true);
         threadMode.setOnAction(e ->
                 threadField.setDisable(!"Manual".equals(threadMode.getValue())));
+
+        placement.setItems(FXCollections.observableArrayList(DEFAULT_CORES, P_CORES, E_CORES, SIBLINGS));
+        placement.setValue(DEFAULT_CORES);
 
         argumentsField.setPromptText("e.g.  --size  then  1000000  on the next line");
         MenuItem cp = new MenuItem("Copy");        cp.setOnAction(e -> logArea.copy());
@@ -347,6 +358,8 @@ public class MainController {
                 + (config.argsTemplate().isEmpty() ? "" : "  " + String.join(" ", config.argsTemplate())));
         log("Threads  " + (config.threads().isEmpty() ? "automatic" : config.threads().toString())
                 + "   ·   " + config.repeats() + " repetitions, " + config.warmup() + " warmup");
+        log("Cores    " + placement.getValue() + (config.cpus().isEmpty() ? "" : "  " + config.cpus()));
+        if (placementNote != null) log(placementNote);
         if (cachedMachineInfo != null) {
             for (String w : cachedMachineInfo.warningList()) log("Warning  " + w);
         }
@@ -490,11 +503,32 @@ public class MainController {
             throw new IllegalArgumentException("Invalid timeout value.");
         }
 
+        List<Integer> cpus = List.of();
+        placementNote = null;
+        MachineInfo m = cachedMachineInfo;
+        if (m != null) {
+            String choice = placement.getValue();
+            List<Integer> order = P_CORES.equals(choice) ? Placement.performanceOnly(m)
+                    : E_CORES.equals(choice) ? Placement.efficiencyOnly(m)
+                    : SIBLINGS.equals(choice) ? Placement.sameCoreFirst(m)
+                    : Placement.separateCores(m);
+            if (order.isEmpty()) throw new IllegalArgumentException("This machine has no cores of that type.");
+            int max = threads.stream().mapToInt(Integer::intValue).max().orElse(order.size());
+            if (max > order.size())
+                throw new IllegalArgumentException(choice + " allows at most " + order.size() + " threads.");
+            if (!DEFAULT_CORES.equals(choice)) cpus = order;
+            if (Placement.mixesCoreTypes(m, order.subList(0, max)))
+                placementNote = "Warning: this run mixes performance and efficiency cores, so changes in "
+                        + "speedup, IPC, cache misses and clock may come from the core mix.";
+        } else if (!DEFAULT_CORES.equals(placement.getValue())) {
+            throw new IllegalArgumentException("Hardware detection has not finished yet.");
+        }
+
         // snapshot for the session file (empty thread list = automatic)
         lastSavedConfig = new SavedConfig(binary.toString(), List.copyOf(args), List.copyOf(threads),
                 repeats.getValue(), warmup.getValue(), timeoutValue);
 
-        return new RunConfig(binary, args, threads, repeats.getValue(), warmup.getValue(), timeoutValue);
+        return new RunConfig(binary, args, threads, repeats.getValue(), warmup.getValue(), timeoutValue, cpus);
     }
 
     private void handleEvent(EngineEvent event) {
@@ -503,6 +537,7 @@ public class MainController {
             if (!r.allFailed() && baseline == null) {
                 baseline = r;
                 result = ConfigResult.of(r, baseline);
+                if (resultsController != null) resultsController.setPlacementNote(r, placementNote);
             }
             resultData.add(result);
             setStatus(String.format(Locale.ROOT, "%d threads completed · %d/%d successful",
@@ -534,6 +569,7 @@ public class MainController {
         repeats.setDisable(running);
         warmup.setDisable(running);
         timeout.setDisable(running);
+        placement.setDisable(running);
     }
 
     /** Errors now show in the in-window message bar instead of a pop-up dialog. */

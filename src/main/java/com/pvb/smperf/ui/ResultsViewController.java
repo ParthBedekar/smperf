@@ -1,6 +1,9 @@
 package com.pvb.smperf.ui;
 
+import com.pvb.smperf.engine.EngineEvent;
 import com.pvb.smperf.model.ConfigResult;
+import com.pvb.smperf.model.Diagnosis;
+import com.pvb.smperf.model.ScalingBreakdown;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -22,6 +25,7 @@ public class ResultsViewController {
     @FXML private LineChart<Number, Number> chart;
     @FXML private TableView<ConfigResult> table;
     @FXML private Label summaryLbl;
+    @FXML private TextArea analysisArea;
     @FXML private Spinner<Integer> noiseSpinner;
 
     @FXML private TableColumn<ConfigResult, String> colThreads;
@@ -61,6 +65,7 @@ public class ResultsViewController {
         data.setAll(lastResults);
         rebuildChart(lastResults);
         updateSummary();
+        updateAnalysis();
     }
 
     public void clear() {
@@ -70,6 +75,29 @@ public class ResultsViewController {
         ideal.getData().clear();
         baselineThreads = -1;
         updateSummary();
+        updateAnalysis();
+    }
+
+    private EngineEvent.Result noteOwner;   // baseline of the run the note belongs to
+    private String note;
+
+    public void setPlacementNote(EngineEvent.Result baseline, String text) {
+        noteOwner = baseline;
+        note = text;
+    }
+
+    private void updateAnalysis() {
+        if (lastResults.isEmpty()) {
+            analysisArea.clear();
+            return;
+        }
+        Diagnosis.Finding f = Diagnosis.analyse(lastResults, noiseThreshold);
+        List<String> lines = new ArrayList<>();
+        if (note != null && lastResults.get(0).stats() == noteOwner) lines.add(note);
+        lines.add(f.headline());
+        lines.addAll(f.details());
+        lines.addAll(ScalingBreakdown.report(lastResults));
+        analysisArea.setText(String.join("\n", lines));
     }
 
     // ------------------------------------------------------------- noise
@@ -100,6 +128,7 @@ public class ResultsViewController {
             table.refresh();
             rebuildChart(lastResults);
             updateSummary();
+            updateAnalysis();
         });
     }
 

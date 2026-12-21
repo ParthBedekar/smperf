@@ -13,13 +13,15 @@ public record RunConfig(
         List<Integer> threads,
         int repeats,
         int warmup,
-        double timeoutSec) {
+        double timeoutSec,
+        List<Integer> cpus) {   // empty = the engine's default placement
 
     // The limits mirror cli.c, so bad input is caught before launching.
     public RunConfig {
         Objects.requireNonNull(binary, "binary");
         argsTemplate = List.copyOf(argsTemplate);
         threads = List.copyOf(threads);
+        cpus = List.copyOf(cpus);
         if (repeats < 1 || repeats > 64)       throw new IllegalArgumentException("repeats must be 1..64");
         if (warmup < 0 || warmup > 100)        throw new IllegalArgumentException("warmup must be 0..100");
         if (timeoutSec < 0 || timeoutSec > 86400) throw new IllegalArgumentException("timeout must be 0..86400");
@@ -40,6 +42,10 @@ public record RunConfig(
         cmd.add(String.valueOf(warmup));
         cmd.add("--timeout");
         cmd.add(String.valueOf(timeoutSec));
+        if (!cpus.isEmpty()) {
+            cmd.add("--cpus");
+            cmd.add(cpus.stream().map(String::valueOf).collect(Collectors.joining(",")));
+        }
         cmd.add("--");
         cmd.add(binary.toAbsolutePath().toString());
         cmd.addAll(argsTemplate);

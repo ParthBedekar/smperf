@@ -72,7 +72,7 @@ int run_once(const struct job *j, struct run_sample *s) {
             close(gate[0]);
         }
 
-        execv(j->path, j->args);
+        execvp(j->path, j->args);   /* also searches PATH */
         _exit(EXEC_FAILED_EXIT);
     }
 

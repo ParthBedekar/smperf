@@ -54,6 +54,8 @@
                     <Spinner fx:id="noiseSpinner" editable="true" prefWidth="75"/>
                     <Label text="percent of mean (Std Dev ÷ Mean)" styleClass="note"/>
                 </HBox>
+                <TextArea fx:id="analysisArea" editable="false" wrapText="true" prefRowCount="9" minHeight="160"
+                          styleClass="code-area"/>
             </GroupBox>
         </SplitPane>
     </center>

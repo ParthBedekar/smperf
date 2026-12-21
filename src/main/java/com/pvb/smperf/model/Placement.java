@@ -38,6 +38,20 @@ public final class Placement {
                         .anyMatch(c -> c.id() == id && !"efficiency".equals(c.type())))
                 .toList();
     }
+    /** Efficiency cores only; empty on machines without them. */
+    public static List<Integer> efficiencyOnly(MachineInfo m) {
+        return separateCores(m).stream()
+                .filter(id -> m.cpus().stream()
+                        .anyMatch(c -> c.id() == id && "efficiency".equals(c.type())))
+                .toList();
+    }
+
+    /** True if these CPUs include more than one core type. */
+    public static boolean mixesCoreTypes(MachineInfo m, List<Integer> ids) {
+        return m.cpus().stream().filter(c -> ids.contains(c.id()))
+                .map(MachineInfo.Cpu::type).distinct().count() > 1;
+    }
+
     /** Parses "0,2,4" into a CPU order, checking every id exists and none repeats. */
     public static List<Integer> parseCustom(String text, MachineInfo m) {
         if (text == null || text.isBlank())

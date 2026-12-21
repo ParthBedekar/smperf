@@ -69,6 +69,10 @@
                         <Label text="Timeout (s)" styleClass="field-label" GridPane.rowIndex="3"/>
                         <TextField fx:id="timeout" text="60"
                                    GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+
+                        <Label text="Cores" styleClass="field-label" GridPane.rowIndex="4"/>
+                        <ComboBox fx:id="placement" maxWidth="Infinity"
+                                  GridPane.columnIndex="1" GridPane.rowIndex="4"/>
                     </GridPane>
                 </GroupBox>
 
